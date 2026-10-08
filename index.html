@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AgriSmart — Leaf Disease Detection</title>
+
+<!-- Teachable Machine + TensorFlow.js libraries -->
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
+
+<style>
+  :root {
+    --leaf:    #2C5F2D;
+    --moss:    #97BC62;
+    --cream:   #F5F7F0;
+    --ink:     #1c2718;
+    --card:    #ffffff;
+    --shadow:  0 6px 24px rgba(44,95,45,0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: var(--cream);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px;
+  }
+  .app { width: 100%; max-width: 480px; }
+
+  header { text-align: center; margin-bottom: 28px; }
+  .badge {
+    display: inline-block;
+    background: var(--leaf);
+    color: #fff;
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 5px 14px;
+    border-radius: 999px;
+    margin-bottom: 12px;
+  }
+  h1 { font-size: 26px; color: var(--leaf); }
+  header p { color: #5a6b52; margin-top: 6px; font-size: 15px; }
+
+  .card {
+    background: var(--card);
+    border-radius: 18px;
+    box-shadow: var(--shadow);
+    padding: 24px;
+  }
+
+  .drop {
+    display: block;
+    border: 2px dashed var(--moss);
+    border-radius: 14px;
+    padding: 32px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .drop:hover { border-color: var(--leaf); }
+  .drop .icon { font-size: 30px; display: block; margin-bottom: 10px; }
+  .drop:hover { background: #f1f6e9; }
+  .drop span { color: var(--leaf); font-weight: 600; }
+  .drop small { display: block; color: #8a9882; margin-top: 6px; }
+  input[type="file"] { display: none; }
+
+  #preview {
+    width: 100%;
+    border-radius: 12px;
+    margin-top: 18px;
+    display: none;
+  }
+
+  button.scan {
+    width: 100%;
+    margin-top: 18px;
+    background: var(--leaf);
+    color: #fff;
+    border: none;
+    padding: 14px;
+    font-size: 16px;
+    font-weight: 600;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  button.scan:disabled { background: #b6c4a8; cursor: not-allowed; }
+
+  #status { text-align: center; color: #8a9882; font-size: 14px; margin-top: 14px; min-height: 18px; }
+
+  #results { margin-top: 20px; }
+  .row {
+    margin-bottom: 12px;
+  }
+  .row .top { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 5px; }
+  .row .name { font-weight: 600; }
+  .bar { background: #eef2e6; border-radius: 999px; height: 10px; overflow: hidden; }
+  .fill { background: var(--moss); height: 100%; width: 0; transition: width 0.5s; }
+  .row.winner .name { color: var(--leaf); }
+  .row.winner .fill { background: var(--leaf); }
+
+  footer { text-align: center; margin-top: 22px; color: #98a690; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <span class="badge">AgriSmart Advisory</span>
+    <h1>Leaf Disease Detection</h1>
+    <p>Upload a photo of a crop leaf to check its health.</p>
+  </header>
+
+  <div class="card">
+    <label class="drop" for="fileInput">
+      <span class="icon">🌿</span>
+      <span>Tap to choose a leaf photo</span>
+      <small>JPG or PNG</small>
+    </label>
+    <input type="file" id="fileInput" accept="image/*" />
+
+    <img id="preview" alt="leaf preview" />
+
+    <button class="scan" id="scanBtn" disabled>Scan leaf</button>
+    <p id="status">Loading model…</p>
+    <div id="results"></div>
+  </div>
+
+  <footer>Runs in your browser · works offline once loaded</footer>
+</div>
+
+<script>
+  // ============================================================
+  // STEP 1: Paste YOUR Teachable Machine model link here.
+  // In Teachable Machine: Export Model → TensorFlow.js → Upload
+  // (shareable link). Copy that link and paste it below.
+  // Keep the slash at the end.
+  // ============================================================
+  const MODEL_URL = "https://teachablemachine.withgoogle.com/models/JrNPLMQj2/";
+
+  let model = null;
+  const fileInput = document.getElementById("fileInput");
+  const preview   = document.getElementById("preview");
+  const scanBtn   = document.getElementById("scanBtn");
+  const statusEl  = document.getElementById("status");
+  const resultsEl = document.getElementById("results");
+
+  // Load the model when the page opens
+  async function loadModel() {
+    try {
+      model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
+      statusEl.textContent = "Ready — choose a leaf photo.";
+    } catch (e) {
+      statusEl.textContent = "Couldn't load the model. Check that you pasted your link in MODEL_URL.";
+      console.error(e);
+    }
+  }
+  loadModel();
+
+  // Show a preview when the user picks an image
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = "block";
+    resultsEl.innerHTML = "";
+    scanBtn.disabled = !model;
+  });
+
+  // Run the prediction
+  scanBtn.addEventListener("click", async () => {
+    if (!model) return;
+    statusEl.textContent = "Analysing…";
+    const predictions = await model.predict(preview);
+    predictions.sort((a, b) => b.probability - a.probability);
+
+    resultsEl.innerHTML = "";
+    predictions.forEach((p, i) => {
+      const pct = (p.probability * 100).toFixed(1);
+      const row = document.createElement("div");
+      row.className = "row" + (i === 0 ? " winner" : "");
+      row.innerHTML =
+        '<div class="top"><span class="name">' + p.className + '</span>' +
+        '<span>' + pct + '%</span></div>' +
+        '<div class="bar"><div class="fill"></div></div>';
+      resultsEl.appendChild(row);
+      requestAnimationFrame(() => { row.querySelector(".fill").style.width = pct + "%"; });
+    });
+
+    statusEl.textContent = "Result: " + predictions[0].className;
+  });
+</script>
+</body>
+</html>
