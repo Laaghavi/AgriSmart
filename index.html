@@ -1,196 +1,473 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AgriSmart — Leaf Disease Detection</title>
 
-<!-- Teachable Machine + TensorFlow.js libraries -->
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
 
 <style>
-  :root {
-    --leaf:    #2C5F2D;
-    --moss:    #97BC62;
-    --cream:   #F5F7F0;
-    --ink:     #1c2718;
-    --card:    #ffffff;
-    --shadow:  0 6px 24px rgba(44,95,45,0.12);
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: "Segoe UI", system-ui, sans-serif;
-    background: var(--cream);
-    color: var(--ink);
-    min-height: 100vh;
-    display: flex;
-    justify-content: center;
-    padding: 32px 16px;
-  }
-  .app { width: 100%; max-width: 480px; }
+:root {
+  --leaf: #2C5F2D;
+  --moss: #97BC62;
+  --cream: #F5F7F0;
+  --ink: #1c2718;
+  --card: #ffffff;
+  --shadow: 0 6px 24px rgba(44,95,45,0.12);
+}
 
-  header { text-align: center; margin-bottom: 28px; }
-  .badge {
-    display: inline-block;
-    background: var(--leaf);
-    color: #fff;
-    font-size: 12px;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    padding: 5px 14px;
-    border-radius: 999px;
-    margin-bottom: 12px;
-  }
-  h1 { font-size: 26px; color: var(--leaf); }
-  header p { color: #5a6b52; margin-top: 6px; font-size: 15px; }
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
 
-  .card {
-    background: var(--card);
-    border-radius: 18px;
-    box-shadow: var(--shadow);
-    padding: 24px;
-  }
+body {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background: var(--cream);
+  color: var(--ink);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 32px 16px;
+}
 
-  .drop {
-    display: block;
-    border: 2px dashed var(--moss);
-    border-radius: 14px;
-    padding: 32px 20px;
-    text-align: center;
-    cursor: pointer;
-    transition: background 0.2s, border-color 0.2s;
-  }
-  .drop:hover { border-color: var(--leaf); }
-  .drop .icon { font-size: 30px; display: block; margin-bottom: 10px; }
-  .drop:hover { background: #f1f6e9; }
-  .drop span { color: var(--leaf); font-weight: 600; }
-  .drop small { display: block; color: #8a9882; margin-top: 6px; }
-  input[type="file"] { display: none; }
+.app {
+  width: 100%;
+  max-width: 480px;
+}
 
-  #preview {
-    width: 100%;
-    border-radius: 12px;
-    margin-top: 18px;
-    display: none;
-  }
+header {
+  text-align: center;
+  margin-bottom: 28px;
+}
 
-  button.scan {
-    width: 100%;
-    margin-top: 18px;
-    background: var(--leaf);
-    color: #fff;
-    border: none;
-    padding: 14px;
-    font-size: 16px;
-    font-weight: 600;
-    border-radius: 12px;
-    cursor: pointer;
-  }
-  button.scan:disabled { background: #b6c4a8; cursor: not-allowed; }
+.badge {
+  display: inline-block;
+  background: var(--leaf);
+  color: white;
+  font-size: 12px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  padding: 5px 14px;
+  border-radius: 999px;
+  margin-bottom: 12px;
+}
 
-  #status { text-align: center; color: #8a9882; font-size: 14px; margin-top: 14px; min-height: 18px; }
+h1 {
+  font-size: 26px;
+  color: var(--leaf);
+}
 
-  #results { margin-top: 20px; }
-  .row {
-    margin-bottom: 12px;
-  }
-  .row .top { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 5px; }
-  .row .name { font-weight: 600; }
-  .bar { background: #eef2e6; border-radius: 999px; height: 10px; overflow: hidden; }
-  .fill { background: var(--moss); height: 100%; width: 0; transition: width 0.5s; }
-  .row.winner .name { color: var(--leaf); }
-  .row.winner .fill { background: var(--leaf); }
+header p {
+  color: #5a6b52;
+  margin-top: 6px;
+  font-size: 15px;
+}
 
-  footer { text-align: center; margin-top: 22px; color: #98a690; font-size: 12px; }
+.card {
+  background: var(--card);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  padding: 24px;
+}
+
+.drop {
+  display: block;
+  border: 2px dashed var(--moss);
+  border-radius: 14px;
+  padding: 32px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.drop:hover {
+  border-color: var(--leaf);
+  background: #f1f6e9;
+}
+
+.drop .icon {
+  font-size: 30px;
+  display: block;
+  margin-bottom: 10px;
+}
+
+.drop span {
+  color: var(--leaf);
+  font-weight: 600;
+}
+
+.drop small {
+  display: block;
+  color: #8a9882;
+  margin-top: 6px;
+}
+
+input[type="file"] {
+  display: none;
+}
+
+#preview {
+  width: 100%;
+  border-radius: 12px;
+  margin-top: 18px;
+  display: none;
+  max-height: 350px;
+  object-fit: contain;
+  background: #f5f7f0;
+}
+
+button.scan {
+  width: 100%;
+  margin-top: 18px;
+  background: var(--leaf);
+  color: white;
+  border: none;
+  padding: 14px;
+  font-size: 16px;
+  font-weight: 600;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+button.scan:disabled {
+  background: #b6c4a8;
+  cursor: not-allowed;
+}
+
+#status {
+  text-align: center;
+  color: #71816a;
+  font-size: 14px;
+  margin-top: 14px;
+  min-height: 20px;
+}
+
+#results {
+  margin-top: 22px;
+}
+
+.row {
+  margin-bottom: 15px;
+}
+
+.row .top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  margin-bottom: 6px;
+  gap: 10px;
+}
+
+.row .name {
+  font-weight: 600;
+}
+
+.bar {
+  background: #eef2e6;
+  border-radius: 999px;
+  height: 10px;
+  overflow: hidden;
+}
+
+.fill {
+  background: var(--moss);
+  height: 100%;
+  width: 0;
+  transition: width 0.5s;
+}
+
+.row.winner .name {
+  color: var(--leaf);
+}
+
+.row.winner .fill {
+  background: var(--leaf);
+}
+
+.result-heading {
+  color: var(--leaf);
+  font-size: 17px;
+  margin-bottom: 15px;
+}
+
+footer {
+  text-align: center;
+  margin-top: 22px;
+  color: #98a690;
+  font-size: 12px;
+}
 </style>
 </head>
+
 <body>
+
 <div class="app">
+
   <header>
     <span class="badge">AgriSmart Advisory</span>
     <h1>Leaf Disease Detection</h1>
-    <p>Upload a photo of a crop leaf to check its health.</p>
+    <p>Upload a crop leaf photo to check its health.</p>
   </header>
 
   <div class="card">
+
     <label class="drop" for="fileInput">
       <span class="icon">🌿</span>
       <span>Tap to choose a leaf photo</span>
-      <small>JPG or PNG</small>
+      <small>JPG, JPEG or PNG</small>
     </label>
-    <input type="file" id="fileInput" accept="image/*" />
 
-    <img id="preview" alt="leaf preview" />
+    <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp">
 
-    <button class="scan" id="scanBtn" disabled>Scan leaf</button>
-    <p id="status">Loading model…</p>
+    <img id="preview" alt="Selected crop leaf">
+
+    <button class="scan" id="scanBtn" disabled>
+      Scan Leaf
+    </button>
+
+    <p id="status">Initializing AgriSmart model...</p>
+
     <div id="results"></div>
+
   </div>
 
-  <footer>Runs in your browser · works offline once loaded</footer>
+  <footer>
+    AgriSmart · AI-powered Crop Health Advisory
+  </footer>
+
 </div>
 
 <script>
-  // ============================================================
-  // STEP 1: Paste YOUR Teachable Machine model link here.
-  // In Teachable Machine: Export Model → TensorFlow.js → Upload
-  // (shareable link). Copy that link and paste it below.
-  // Keep the slash at the end.
-  // ============================================================
-  const MODEL_URL = "https://teachablemachine.withgoogle.com/models/JrNPLMQj2/";
 
-  let model = null;
-  const fileInput = document.getElementById("fileInput");
-  const preview   = document.getElementById("preview");
-  const scanBtn   = document.getElementById("scanBtn");
-  const statusEl  = document.getElementById("status");
-  const resultsEl = document.getElementById("results");
+// ==========================================
+// AGRISMART MODEL CONFIGURATION
+// ==========================================
 
-  // Load the model when the page opens
-  async function loadModel() {
-    try {
-      model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
-      statusEl.textContent = "Ready — choose a leaf photo.";
-    } catch (e) {
-      statusEl.textContent = "Couldn't load the model. Check that you pasted your link in MODEL_URL.";
-      console.error(e);
+// Keep your existing Teachable Machine model URL.
+// Make sure it is publicly accessible.
+
+const MODEL_URL =
+"https://teachablemachine.withgoogle.com/models/JrNPLMQj2/";
+
+// ==========================================
+// ELEMENTS
+// ==========================================
+
+let model = null;
+let selectedFile = null;
+
+const fileInput = document.getElementById("fileInput");
+const preview = document.getElementById("preview");
+const scanBtn = document.getElementById("scanBtn");
+const statusEl = document.getElementById("status");
+const resultsEl = document.getElementById("results");
+
+// ==========================================
+// LOAD AI MODEL
+// ==========================================
+
+async function loadModel() {
+
+  scanBtn.disabled = true;
+  statusEl.textContent = "Loading AI model...";
+
+  try {
+
+    if (typeof tf === "undefined") {
+      throw new Error("TensorFlow.js failed to load.");
     }
+
+    if (typeof tmImage === "undefined") {
+      throw new Error("Teachable Machine library failed to load.");
+    }
+
+    await tf.ready();
+
+    model = await tmImage.load(
+      MODEL_URL + "model.json",
+      MODEL_URL + "metadata.json"
+    );
+
+    statusEl.textContent =
+      "Model loaded successfully! Upload a leaf photo.";
+
+    scanBtn.disabled = !selectedFile;
+
+  } catch (error) {
+
+    console.error("Model loading error:", error);
+
+    model = null;
+
+    statusEl.textContent =
+      "Model could not load. Please check the model URL and internet connection.";
+
   }
-  loadModel();
 
-  // Show a preview when the user picks an image
-  fileInput.addEventListener("change", () => {
-    const file = fileInput.files[0];
-    if (!file) return;
-    preview.src = URL.createObjectURL(file);
+}
+
+// ==========================================
+// IMAGE UPLOAD
+// ==========================================
+
+fileInput.addEventListener("change", function() {
+
+  const file = fileInput.files[0];
+
+  if (!file) return;
+
+  resultsEl.innerHTML = "";
+  scanBtn.disabled = true;
+
+  if (!file.type.startsWith("image/")) {
+    statusEl.textContent = "Please select a valid image.";
+    fileInput.value = "";
+    return;
+  }
+
+  if (file.size > 10 * 1024 * 1024) {
+    statusEl.textContent = "Image size must be below 10 MB.";
+    fileInput.value = "";
+    return;
+  }
+
+  selectedFile = file;
+
+  const imageURL = URL.createObjectURL(file);
+
+  preview.onload = function() {
+
     preview.style.display = "block";
-    resultsEl.innerHTML = "";
+
     scanBtn.disabled = !model;
-  });
 
-  // Run the prediction
-  scanBtn.addEventListener("click", async () => {
-    if (!model) return;
-    statusEl.textContent = "Analysing…";
+    statusEl.textContent = model
+      ? "Image ready! Click Scan Leaf."
+      : "Image ready. Waiting for AI model...";
+
+    URL.revokeObjectURL(imageURL);
+
+  };
+
+  preview.onerror = function() {
+
+    statusEl.textContent = "Unable to display this image.";
+    selectedFile = null;
+    scanBtn.disabled = true;
+    URL.revokeObjectURL(imageURL);
+
+  };
+
+  preview.src = imageURL;
+
+});
+
+// ==========================================
+// DISEASE PREDICTION
+// ==========================================
+
+scanBtn.addEventListener("click", async function() {
+
+  if (!model || !selectedFile || !preview.complete ||
+      !preview.naturalWidth) {
+    statusEl.textContent = "Please select a valid image first.";
+    return;
+  }
+
+  scanBtn.disabled = true;
+  statusEl.textContent = "Analyzing leaf using AI...";
+  resultsEl.innerHTML = "";
+
+  try {
+
     const predictions = await model.predict(preview);
-    predictions.sort((a, b) => b.probability - a.probability);
 
-    resultsEl.innerHTML = "";
-    predictions.forEach((p, i) => {
-      const pct = (p.probability * 100).toFixed(1);
+    if (!predictions || predictions.length === 0) {
+      throw new Error("No predictions received.");
+    }
+
+    predictions.sort((a, b) =>
+      b.probability - a.probability
+    );
+
+    const heading = document.createElement("h3");
+    heading.className = "result-heading";
+    heading.textContent = "Detection Results";
+
+    resultsEl.appendChild(heading);
+
+    predictions.forEach((prediction, index) => {
+
+      const percentage =
+        (prediction.probability * 100).toFixed(1);
+
       const row = document.createElement("div");
-      row.className = "row" + (i === 0 ? " winner" : "");
-      row.innerHTML =
-        '<div class="top"><span class="name">' + p.className + '</span>' +
-        '<span>' + pct + '%</span></div>' +
-        '<div class="bar"><div class="fill"></div></div>';
+
+      row.className =
+        "row" + (index === 0 ? " winner" : "");
+
+      const top = document.createElement("div");
+      top.className = "top";
+
+      const name = document.createElement("span");
+      name.className = "name";
+      name.textContent = prediction.className;
+
+      const score = document.createElement("span");
+      score.textContent = percentage + "%";
+
+      top.appendChild(name);
+      top.appendChild(score);
+
+      const bar = document.createElement("div");
+      bar.className = "bar";
+
+      const fill = document.createElement("div");
+      fill.className = "fill";
+
+      bar.appendChild(fill);
+
+      row.appendChild(top);
+      row.appendChild(bar);
+
       resultsEl.appendChild(row);
-      requestAnimationFrame(() => { row.querySelector(".fill").style.width = pct + "%"; });
+
+      requestAnimationFrame(() => {
+        fill.style.width = percentage + "%";
+      });
+
     });
 
-    statusEl.textContent = "Result: " + predictions[0].className;
-  });
+    statusEl.textContent =
+      "Most likely result: " + predictions[0].className;
+
+  } catch (error) {
+
+    console.error("Prediction error:", error);
+
+    statusEl.textContent =
+      "Prediction failed. Please try another image.";
+
+  } finally {
+
+    scanBtn.disabled = !model || !selectedFile;
+
+  }
+
+});
+
+// ==========================================
+// START AGRISMART
+// ==========================================
+
+window.addEventListener("load", loadModel);
+
 </script>
+
 </body>
 </html>
